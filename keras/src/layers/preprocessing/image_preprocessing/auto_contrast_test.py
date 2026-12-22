@@ -90,3 +90,28 @@ class AutoContrastTest(testing.TestCase):
         self.assertAllClose(
             ops.convert_to_numpy(ys[0]), np.array([[[0.0]], [[1]]])
         )
+
+    def test_auto_contrast_channels_first(self):
+        rng = np.random.default_rng(seed=0)
+        # Each channel has its own range, so mixing channels is visible.
+        img = rng.uniform(50, 100, size=(2, 8, 8, 3)).astype("float32")
+        img = img * np.array([1.0, 2.0, 0.5], dtype="float32")
+
+        channels_last = layers.AutoContrast(
+            value_range=(0, 255), data_format="channels_last"
+        )(img)
+        channels_first = layers.AutoContrast(
+            value_range=(0, 255), data_format="channels_first"
+        )(np.transpose(img, (0, 3, 1, 2)))
+        channels_first = np.transpose(
+            ops.convert_to_numpy(channels_first), (0, 2, 3, 1)
+        )
+
+        self.assertAllClose(channels_first, channels_last)
+        # Every channel of every image is stretched to the full range.
+        self.assertAllClose(
+            np.min(channels_first, axis=(1, 2)), np.zeros((2, 3))
+        )
+        self.assertAllClose(
+            np.max(channels_first, axis=(1, 2)), np.full((2, 3), 255.0)
+        )
